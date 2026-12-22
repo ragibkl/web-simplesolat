@@ -179,21 +179,26 @@ const shots = [
   <h2 id="developers">For developers</h2>
   <p>
     The prayer times behind simplesolat are open and free to use in your own app
-    or website:
+    or website, commercial or not. There's no need to ask: just credit the
+    authority whose times you show (JAKIM, MUIS, KHEU and so on).
   </p>
   <ul>
     <li>
       <a href={SITE.data}>simplesolat-data</a>: the official timetables, zones
-      and zone boundaries as static files on a CDN, MIT licensed. This page
-      reads them straight from your browser.
+      and zone boundaries as static files on a CDN. This page reads them
+      straight from your browser.
     </li>
     <li>
       <a href={SITE.apiDocs}>simplesolat API</a>: the same data as a simple JSON
       API at <code>api.simplesolat.com</code>. Find the zone for a GPS location,
-      then get its times for a day, a month or a year. No key needed, and you
-      can run your own copy.
+      then get its times for a day, a month or a year. No key needed. It runs
+      on a home server, so it's best effort: for heavy use, use the CDN files
+      or run your own copy.
     </li>
   </ul>
+  <p>
+    The app is open source too, so you're welcome to fork any of it.
+  </p>
   <p>
     Spotted a wrong time or zone? Please
     <a href={SITE.dataIssues}>report it on GitHub</a>, or send a fix. Keeping
