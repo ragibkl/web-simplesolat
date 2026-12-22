@@ -3,7 +3,7 @@
 // CDN at build time; the times themselves load in the browser, so the site
 // only needs rebuilding when zones are added or renamed.
 import type { Lang } from "./month";
-import { getCountries, getZones, type Country, type Zone } from "./times";
+import { CDN, getCountries, getZones, type Country, type Zone } from "./times";
 
 export type PageCountry = {
   code: string;
@@ -44,12 +44,39 @@ export function getPageCountries(): Promise<CountryWithZones[]> {
       PAGE_COUNTRIES.map(async (pc) => {
         const country = countries.find((c) => c.code === pc.code);
         if (!country) throw new Error(`${pc.code} missing from countries.yaml`);
-        const zones = (await getZones(pc.code)).filter((z) => !z.hidden);
+        const listed = (await getZones(pc.code)).filter((z) => !z.hidden);
+        const zones = await withTimesThisMonth(pc.code, listed);
         return { ...pc, country, zones };
       }),
     );
   })();
   return cache;
+}
+
+// Only zones that have times this month get a page: a zone that starts on a
+// later date (Selangor's SGR04-09 from 2027) appears at the first build once
+// its times begin, instead of a page with nothing to show. A zone is only
+// left out when its month file is clearly missing (404), never on a network
+// error.
+async function withTimesThisMonth(cc: string, zones: Zone[]): Promise<Zone[]> {
+  const now = new Date();
+  const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const keep = await Promise.all(
+    zones.map(async (z) => {
+      try {
+        const res = await fetch(
+          `${CDN}/prayer-times/${cc}/${z.code}/${month}.json`,
+          {
+            method: "HEAD",
+          },
+        );
+        return res.status !== 404;
+      } catch {
+        return true;
+      }
+    }),
+  );
+  return zones.filter((_, i) => keep[i]);
 }
 
 // Zones grouped by state, in the data's order.
