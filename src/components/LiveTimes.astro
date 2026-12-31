@@ -59,7 +59,6 @@ import TodayCard from "./TodayCard.astro";
   import {
     type Country,
     type Day,
-    STORE_KEY,
     fillZones,
     findWorldCountry,
     findZone,
@@ -68,6 +67,8 @@ import TodayCard from "./TodayCard.astro";
     getPosition,
     getZones,
     nowIn,
+    saveZone,
+    savedZone,
     zoneSource,
   } from "../lib/times";
   import { placeText } from "../lib/place";
@@ -136,9 +137,7 @@ import TodayCard from "./TodayCard.astro";
     };
     render();
     setStatus("");
-    try {
-      localStorage.setItem(STORE_KEY, JSON.stringify([countryCode, zoneCode]));
-    } catch {}
+    saveZone(countryCode, zoneCode);
   }
 
   async function locate() {
@@ -233,10 +232,7 @@ import TodayCard from "./TodayCard.astro";
       }
     }, 30 * 1000);
 
-    let saved: [string, string] | null = null;
-    try {
-      saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? "null");
-    } catch {}
+    const saved = await savedZone();
     if (saved && countries.some((c) => c.code === saved[0])) {
       countrySel.value = saved[0];
       await fillZones(zoneSel, saved[0], saved[1]);

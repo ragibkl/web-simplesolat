@@ -92,7 +92,7 @@ const nearbyHeading = `Other zones in ${small ? c.name : zone.state}`;
 </Base>
 
 <script>
-  import { type Day, STORE_KEY, getMonth, nowIn } from "../../../lib/times";
+  import { type Day, getMonth, nowIn, saveZone } from "../../../lib/times";
   import {
     monthName,
     renderMonthTable,
@@ -107,9 +107,7 @@ const nearbyHeading = `Other zones in ${small ? c.name : zone.state}`;
     document.getElementById(id) as T;
 
   // Remembered for the home page's live times, like choosing it there.
-  try {
-    localStorage.setItem(STORE_KEY, JSON.stringify([country, zone]));
-  } catch {}
+  saveZone(country, zone);
 
   let month = nowIn(timezone).date.slice(0, 7);
   let todayDay: Day | null = null;

@@ -3,7 +3,15 @@
 // CDN at build time; the times themselves load in the browser, so the site
 // only needs rebuilding when zones are added or renamed.
 import type { Lang } from "./month";
-import { CDN, getCountries, getZones, type Country, type Zone } from "./times";
+import {
+  CDN,
+  getCountries,
+  getZones,
+  nowIn,
+  zoneFolder,
+  type Country,
+  type Zone,
+} from "./times";
 
 export type PageCountry = {
   code: string;
@@ -59,13 +67,13 @@ export function getPageCountries(): Promise<CountryWithZones[]> {
 // left out when its month file is clearly missing (404), never on a network
 // error.
 async function withTimesThisMonth(cc: string, zones: Zone[]): Promise<Zone[]> {
-  const now = new Date();
-  const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   const keep = await Promise.all(
     zones.map(async (z) => {
+      // The zone's own date: builds run in UTC, 8 hours behind Malaysia.
+      const month = nowIn(z.timezone).date.slice(0, 7);
       try {
         const res = await fetch(
-          `${CDN}/prayer-times/${cc}/${z.code}/${month}.json`,
+          `${CDN}/prayer-times/${cc}/${zoneFolder(z, month)}/${month}.json`,
           {
             method: "HEAD",
           },
