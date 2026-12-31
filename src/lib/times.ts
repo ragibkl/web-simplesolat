@@ -4,7 +4,7 @@
 import { load } from "js-yaml";
 
 export const CDN = "https://simplesolat-data.netlify.app";
-export const STORE_KEY = "simplesolat:zone";
+const STORE_KEY = "simplesolat:zone";
 
 export type Country = {
   code: string;
@@ -26,7 +26,32 @@ export type Zone = {
   // Not listed in zone pickers or zone pages yet (Selangor's MFSGR01-09
   // until the December 2026 map switch).
   hidden?: boolean;
+  // JAKIM gives a code to other places from a date (SWK01-09 and SGR01-03 in
+  // 2027). `renamed`: the places from each date. `files`: the folder with the
+  // times from each date, when it isn't the one with the zone's own code.
+  renamed?: { from: string; location: string }[];
+  files?: { from: string; zone: string }[];
+  // The authority's own name for a zone whose code is ours, by date.
+  official?: { from?: string; zone?: string; source: string }[];
 };
+
+// The last entry that has started, from a list that is oldest first.
+const inForce = <T extends { from?: string }>(
+  list: T[] | undefined,
+  date: string,
+) => list?.filter((x) => !x.from || x.from <= date).at(-1);
+
+// The folder with a zone's times for a month. Until a change starts, every
+// month comes from the zone's own folder: the page still shows the old places.
+export function zoneFolder(zone: Zone, month: string): string {
+  const today = nowIn(zone.timezone).date;
+  return (
+    inForce(
+      zone.files?.filter((f) => f.from <= today || f.zone === zone.code),
+      `${month}-01`,
+    )?.zone ?? zone.code
+  );
+}
 
 // Who publishes a zone's times: the zone's own source, else the country's.
 export const zoneSource = (zone: Zone, country: Country) =>
@@ -94,7 +119,11 @@ export async function getZones(code: string): Promise<Zone[]> {
     const doc = load(await fetchText(`/zones/${code}.yaml`)) as {
       zones: Zone[];
     };
-    zones = doc.zones;
+    zones = doc.zones.map((z) => ({
+      ...z,
+      location:
+        inForce(z.renamed, nowIn(z.timezone).date)?.location ?? z.location,
+    }));
     zonesByCountry.set(code, zones);
   }
   return zones;
@@ -106,8 +135,10 @@ export async function getMonth(
   zoneCode: string,
   month: string,
 ): Promise<Day[]> {
+  const zone = (await getZones(countryCode)).find((z) => z.code === zoneCode);
+  const folder = zone ? zoneFolder(zone, month) : zoneCode;
   return JSON.parse(
-    await fetchText(`/prayer-times/${countryCode}/${zoneCode}/${month}.json`),
+    await fetchText(`/prayer-times/${countryCode}/${folder}/${month}.json`),
   ) as Day[];
 }
 
@@ -236,9 +267,57 @@ export async function findZone(
       { zone: string }
     >;
     const entry = mapping[feature.properties[country.shape_property]];
-    if (entry) return { country, zone: entry.zone };
+    if (entry)
+      return { country, zone: await listedZone(country.code, entry.zone) };
   }
   return null;
+}
+
+// The authority's zone for a code from the map. The map has our own codes in
+// places (MFSWK05: use SWK05, which has the same times), and until it's
+// updated on 1 January 2027 it has the old meaning of codes that JAKIM reused
+// (SWK05 for Sarikei, now SWK09): `official` has the name of both.
+async function listedZone(countryCode: string, code: string): Promise<string> {
+  const zones = await getZones(countryCode);
+  const zone = zones.find((z) => z.code === code);
+  if (!zone) return code;
+  const { date } = nowIn(zone.timezone);
+  const name = inForce(zone.official, date)?.zone;
+  const listed = zones.find((z) => z.code === name);
+  if (!listed) return code;
+  return zone.files || zoneFolder(listed, date.slice(0, 7)) === code
+    ? listed.code
+    : code;
+}
+
+// The zone the visitor chose last, kept in the browser with the date.
+export function saveZone(countryCode: string, zoneCode: string) {
+  try {
+    const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+    const today = nowIn(timeZone).date;
+    localStorage.setItem(
+      STORE_KEY,
+      JSON.stringify([countryCode, zoneCode, today]),
+    );
+  } catch {}
+}
+
+// Forgotten when the code has been given to other places since (a visitor who
+// chose Kuching as SWK08 in 2026 would get Sibu's times): they choose again.
+export async function savedZone(): Promise<[string, string] | null> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? "null");
+    if (!saved) return null;
+    // Saved without a date before 2027.
+    const [countryCode, zoneCode, date = "2026-12-31"] = saved;
+    const zone = (await getZones(countryCode)).find((z) => z.code === zoneCode);
+    if (!zone) return null;
+    const today = nowIn(zone.timezone).date;
+    const reused = zone.renamed?.some((x) => x.from > date && x.from <= today);
+    return reused ? null : [countryCode, zoneCode];
+  } catch {
+    return null;
+  }
 }
 
 // The country for a location anywhere in the world (for calculated times),

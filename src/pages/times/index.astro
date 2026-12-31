@@ -104,7 +104,6 @@ const pageCountries = await getPageCountries();
   import {
     type Country,
     type Day,
-    STORE_KEY,
     fillZones,
     findWorldCountry,
     findZone,
@@ -113,6 +112,8 @@ const pageCountries = await getPageCountries();
     getPosition,
     getZones,
     nowIn,
+    saveZone,
+    savedZone,
     type Zone,
     zoneSource,
   } from "../../lib/times";
@@ -305,9 +306,7 @@ const pageCountries = await getPageCountries();
     const zone = (await getZones(countryCode)).find((z) => z.code === zoneCode);
     if (!month && zone) month = nowIn(zone.timezone).date.slice(0, 7);
     await render();
-    try {
-      localStorage.setItem(STORE_KEY, JSON.stringify([countryCode, zoneCode]));
-    } catch {}
+    saveZone(countryCode, zoneCode);
   }
 
   async function locate() {
@@ -409,10 +408,7 @@ const pageCountries = await getPageCountries();
       await render();
       return;
     }
-    let saved: [string, string] | null = null;
-    try {
-      saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? "null");
-    } catch {}
+    const saved = await savedZone();
     if (saved && countries.some((c) => c.code === saved[0])) {
       countrySel.value = saved[0];
       await fillZones(zoneSel, saved[0], saved[1]);
